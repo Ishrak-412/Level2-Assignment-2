@@ -5,6 +5,7 @@ import { authMiddleware } from "../../middleware/auth.middleware";
 const eventRouter = Router();
 
 eventRouter.post("/", authMiddleware.verifyToken, authMiddleware.authorizeRoles("organizer"), eventController.createEvent);
-
+eventRouter.get("/", eventController.getAllEvents);
+eventRouter.get("/:id", eventController.getEventById);
 
 export default eventRouter;
