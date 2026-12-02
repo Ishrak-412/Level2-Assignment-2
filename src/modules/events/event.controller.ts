@@ -70,8 +70,6 @@ const deleteEvent: RequestHandler = async (req, res) => {
     });
 }
 
-
-
 export const eventController = {
     createEvent,
     getAllEvents,

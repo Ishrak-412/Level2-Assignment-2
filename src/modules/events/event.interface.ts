@@ -13,3 +13,13 @@ export interface IEvent {
     updated_at: Date;
   }
 
+  export interface IUpdateEvent {
+    title?: string;
+    description?: string;
+    category?: string;
+    date?: Date | string;
+    location?: string;
+    total_seats?: number;
+    price?: number | string;
+  }
+

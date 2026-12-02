@@ -1,5 +1,5 @@
 import { pool } from "../../config/db";
-import type { IEvent } from "./event.interface";
+import type { IEvent, IUpdateEvent } from "./event.interface";
 
 const createEvent = async (payload: IEvent, organizer_id: number) => {
 
@@ -71,6 +71,10 @@ const getEventById = async (event_id: number) => {
         ...event,
         organizer: organizerResult.rows[0] ?? null
     };
+}
+
+const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: number) => {
+    
 }
 
 
