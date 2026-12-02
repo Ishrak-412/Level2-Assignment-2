@@ -24,7 +24,10 @@ const createEvent = async (payload: IEvent, organizer_id: number) => {
     }
 
     if (errors.length > 0) {
-        throw new Error(JSON.stringify(errors));
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            errors
+        }));
     }
 
     const result = await pool.query(`
@@ -49,7 +52,10 @@ const getAllEvents = async () => {
 const getEventById = async (event_id: number) => {
 
     if (Number.isNaN(event_id) || event_id <= 0) {
-        throw new Error("Invalid event ID");
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "Invalid event id"
+        }));
     }
 
     const result = await pool.query(
@@ -57,7 +63,10 @@ const getEventById = async (event_id: number) => {
 
     const event = result.rows[0];
     if (!event) {
-        throw new Error("Event not found");
+        throw new Error(JSON.stringify({
+            statuscode: 404,
+            message: "Event not found"
+        }));
     }
 
     const organizerResult = await pool.query(
@@ -77,7 +86,10 @@ const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: num
 
 const deleteEvent = async (event_id: number, user_id: number) => {
     if (Number.isNaN(event_id) || event_id <= 0) {
-        throw new Error("Invalid event ID");
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "Invalid event id"
+        }));
     }
 
     const result = await pool.query(`
@@ -86,22 +98,34 @@ const deleteEvent = async (event_id: number, user_id: number) => {
     const event = result.rows[0];
     if (!event) {
         throw new Error(JSON.stringify({
-            statuscode: 401,
-            message: "User is not valid. No token provided."
+            statuscode: 404,
+            message: "Event not found."
         }));
     }
-    if (event.organizer_id !== user_id) {
-        throw new Error("Forbidden: You are not the owner of this event");
+    if (Number(event.organizer_id) !== Number(user_id)) {
+        throw new Error(JSON.stringify({
+            statuscode: 403,
+            message: "Forbidden: You do not own this event"
+        }))
     }
 
+    const confirmedResult = await pool.query(
+        `SELECT COUNT(*)::INT AS count
+         FROM bookings
+         WHERE event_id = $1 AND status = 'confirmed'`,
+        [event_id]
+    );
+
+    if (Number(confirmedResult.rows[0].count) > 0) {
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "Cannot delete event with confirmed bookings."
+        }));
+    }
 
     await pool.query(`DELETE FROM events WHERE id = $1`, [event_id]);
-
     return null
-
 }
-
-
 
 export const eventService = {
     createEvent,

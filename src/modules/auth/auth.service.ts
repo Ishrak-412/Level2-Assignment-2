@@ -7,13 +7,17 @@ const register = async (payload: IRegister) => {
     const { name, email, password, role } = payload;
 
     if (!name || !email || !password) {
-        const error = new Error("name, email and password are required")
-        throw error;
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "Validation Error"
+        }))
     }
 
     if (role && role !== "attendee" && role !== "organizer") {
-        const error = new Error("role must be either attendee or organizer")
-        throw error;
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "Role must be attendee or organizer"
+        }))
     }
 
     const hashPassword = await passwordHelper.hashPassword(password)
@@ -27,18 +31,31 @@ const register = async (payload: IRegister) => {
 
         return result.rows[0];
 
-    } catch (error: unknown) {
-        throw new Error("Error occurred while registering user");
+    } catch (error: any) {
+
+        if (error.code === "23505" && error.constraint === "users_email_key") {
+            throw new Error(JSON.stringify({
+                statuscode: 409,
+                message: "Email already registered"
+            }));
+        }
+
+         throw new Error(JSON.stringify({
+            statuscode: 500,
+            message: "Pick a proper role"
+        }));
+
     }
-
 }
-
 
 const login = async (email: string, password: string) => {
 
     if (!email || !password) {
-        const error = new Error("email and password are required")
-        throw error;
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "email and password are required"
+        }))
+
     }
 
 
@@ -49,8 +66,11 @@ const login = async (email: string, password: string) => {
     const user = isUserExists.rows[0];
 
     if (!user || !passwordHelper.compareHash(password, user.password)) {
-        const error = new Error("invalid email or password")
-        throw error;
+        throw new Error(JSON.stringify({
+            statuscode: 401,
+            message: "Invalid email or password"
+        }))
+
     }
 
     const token = jwtHepler.generateToken({

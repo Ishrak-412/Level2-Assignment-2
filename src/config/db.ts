@@ -33,7 +33,6 @@ const createTableQuery = `
 
       );
 
-
   CREATE TABLE IF NOT EXISTS bookings (
       id SERIAL PRIMARY KEY,
       event_id INT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -43,8 +42,6 @@ const createTableQuery = `
       status VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')) ,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP 
-    
-   
    
 );
 
