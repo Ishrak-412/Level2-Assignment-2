@@ -1,5 +1,6 @@
+import { json } from "express";
 import { pool } from "../../config/db";
-import type { IEvent, IUpdateEvent } from "./event.interface";
+import type { IEvent, IUpdateEvent, IUpdateEventPayload } from "./event.interface";
 
 const createEvent = async (payload: IEvent, organizer_id: number) => {
 
@@ -80,7 +81,136 @@ const getEventById = async (event_id: number) => {
 }
 
 const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: number) => {
+    if (Number.isNaN(event_id || event_id <= 0)) {
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "Invalid event id."
+        }))
+    }
 
+    const allowedFields = [
+        "title",
+        "description",
+        "category",
+        "date",
+        "location",
+        "total_seats",
+        "price",
+    ] as const;
+
+    const updates: Partial<IUpdateEventPayload> = {}
+
+    for (const key of allowedFields) {
+        if (payload[key] !== undefined) {
+            (updates as Record<string, unknown>)[key] = payload[key];
+        }
+    }
+
+    if (Object.keys(updates).length === 0) {
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "At least one updatable field is required"
+        }))
+    }
+
+    if (updates.total_seats !== undefined) {
+        throw new Error(JSON.stringify({
+            statuscode: 400,
+            message: "Total seats must be greater than 0"
+        }))
+    }
+
+    if (updates.price !== undefined) {
+        if (typeof updates.price !== "number" || updates.price < 0) {
+            throw new Error(JSON.stringify({
+                statuscode: 400,
+                message: "Price must be 0 or greater"
+            }))
+        }
+    }
+
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const eventResult = await client.query(
+            `SELECT * FROM events id = $1 FOR UPDATE`, [event_id]
+        );
+
+        const event = eventResult.rows[0];
+
+        if (!event) {
+            throw new Error(JSON.stringify({
+                statuscode: 404,
+                message: "Event not found"
+            }))
+        }
+
+        if (Number(event.organizer_id) !== Number(user_id)) {
+            throw new Error(JSON.stringify({
+                statuscode: 403,
+                message: "Forbidden: You do not own this event."
+            }))
+        }
+
+        let availableSeats = event.availabe_seats;
+
+        if (updates.total_seats !== undefined) {
+            const soldResult = await client.query(
+                `SELECT COALESCE(SUM(tickets_booked), 0)::INT AS sold
+                 FROM bookings
+                 WHERE event_id = $1 AND status = 'confirmed'`,
+                [event_id]
+            );
+            const sold = Number(soldResult);
+            const newAvailable = updates.total_seats - sold;
+
+            if (newAvailable < 0) {
+                throw new Error(JSON.stringify({
+                    statuscode: 400,
+                    message: "total_seats cannot be lower than tickets already sold"
+                }))
+            }
+            availableSeats = newAvailable;
+        }
+
+        const setClauses: string[] = [];
+        const values: unknown[] = [];
+        let paramIndex = 1;
+
+        for (const [key, value] of Object.entries(updates)) {
+            setClauses.push(`${key} = $${paramIndex}`);
+            values.push(value);
+            paramIndex += 1;
+        }
+
+        if (updates.total_seats !== undefined) {
+            setClauses.push(`available_seats = $${paramIndex}`);
+            values.push(availableSeats);
+            paramIndex += 1;
+        }
+
+        setClauses.push(`updated_at =NOW()`);
+        values.push(event_id);
+
+        const result = await client.query(
+            `UPDATE events
+            SET ${setClauses.join(", ")}
+            WHERE id = $${paramIndex}
+            RETURNING *`,
+            values
+        );
+
+        await client.query("COMMIT");
+        return result.rows[0];
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error
+    } finally{
+        client.release();
+    }
 }
 
 
@@ -131,5 +261,6 @@ export const eventService = {
     createEvent,
     getAllEvents,
     getEventById,
+    updateEvent,
     deleteEvent
 }
