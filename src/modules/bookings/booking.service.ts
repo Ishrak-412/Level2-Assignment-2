@@ -56,7 +56,7 @@ const createBooking = async (
 
         await client.query(
             `UPDATE events
-            available_seats = available_seats - $1,
+            SET available_seats = available_seats - $1,
                  updated_at = NOW()
              WHERE id = $2`,
             [tickets_booked, event_id]
@@ -116,6 +116,80 @@ const getUserBookings = async (user_id: number) => {
         created_at: row.created_at,
     }));
 
-    
+}
 
+const cancelBooking = async (booking_id: number, user_id: number) => {
+    if (Number.isNaN(booking_id) || booking_id <= 0) {
+        throw new Error(JSON.stringify([{ statuscode: 400, field: "booking_id", message: "Invalid booking id" }]))
+    }
+
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const bookingResult = await client.query(
+            `SELECT * FROM bookings WHERE id = $1 FOR UPDATE`,
+            [booking_id]
+        )
+
+        const booking = bookingResult.rows[0];
+        if (!booking) {
+            throw new Error(JSON.stringify([{ statuscode: 404, field: "booking_id", message: "Booking is not found" }]))
+        }
+
+        if (Number(booking.attendee_id) !== Number(user_id)) {
+            throw new Error(JSON.stringify([{ statuscode: 403, field: "booking_id", message: "Forbidden: This booking belong to another user" }]))
+        }
+
+        if (booking.status === 'cancelled') {
+            throw new Error(JSON.stringify([{ statuscode: 409, field: "booking_id", message: "Booking is already cancelled" }]))
+        }
+
+        const eventResult = await client.query(`
+                SELECT * FROM events WHERE id = $1 FOR UPDATE`,
+            [booking.event_id]
+        );
+
+        const event = eventResult.rows[0];
+        if (!event) {
+            throw new Error(JSON.stringify([{ statuscode: 404, field: "event_id", message: "Event is not found" }]))
+        }
+        if (new Date(event.date) < new Date()) {
+            throw new Error(JSON.stringify([{ statuscode: 400, field: "event_started", message: "Cannot cancel booking after the event has started" }]))
+        }
+
+        await client.query(
+            `UPDATE events
+                SET available_seats = available_seats + $1,
+                    updated_at = NOW()
+                    WHERE id = $2`,
+            [booking.tickets_booked, booking.event_id]
+        )
+
+        const updatedBooking = await client.query(
+            `UPDATE bookings
+                SET status = 'cancelled',
+                    updated_at = NOW()
+                    WHERE id = $1
+                    RETURNING *`
+            ,
+            [booking_id]
+        );
+
+        await client.query("COMMIT");
+        return updatedBooking.rows[0];
+
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release()
+    }
+}
+
+export const bookingService = {
+    createBooking,
+    getUserBookings,
+    cancelBooking
 }

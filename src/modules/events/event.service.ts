@@ -29,7 +29,8 @@ const createEvent = async (payload: IEvent, organizer_id: number) => {
 
     const result = await pool.query(`
         INSERT INTO events (title, description, category, date, location, total_seats, available_seats, price, organizer_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING *;
     `, [title, description, category, date, location, total_seats, total_seats, price, organizer_id]);
 
@@ -38,14 +39,10 @@ const createEvent = async (payload: IEvent, organizer_id: number) => {
 }
 
 const getAllEvents = async () => {
-    try {
-        const result = await pool.query(`
-            SELECT * FROM events ORDER BY created_at DESC       
-             `);
-        return result.rows;
-    } catch (error) {
-        throw new Error("Failed to fetch events");
-    }
+    const result = await pool.query(`
+         SELECT * FROM events ORDER BY created_at DESC       
+         `);
+    return result.rows;
 }
 
 
@@ -74,21 +71,24 @@ const getEventById = async (event_id: number) => {
 }
 
 const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: number) => {
-    
+
 }
 
 
 const deleteEvent = async (event_id: number, user_id: number) => {
-    if(Number.isNaN(event_id) || event_id <= 0) {
+    if (Number.isNaN(event_id) || event_id <= 0) {
         throw new Error("Invalid event ID");
     }
 
-      const result = await pool.query(`
+    const result = await pool.query(`
         SELECT * FROM events WHERE id = $1`, [event_id]);
 
     const event = result.rows[0];
     if (!event) {
-        throw new Error("Event not found");
+        throw new Error(JSON.stringify({
+            statuscode: 401,
+            message: "User is not valid. No token provided."
+        }));
     }
     if (event.organizer_id !== user_id) {
         throw new Error("Forbidden: You are not the owner of this event");
@@ -97,6 +97,7 @@ const deleteEvent = async (event_id: number, user_id: number) => {
 
     await pool.query(`DELETE FROM events WHERE id = $1`, [event_id]);
 
+    return null
 
 }
 

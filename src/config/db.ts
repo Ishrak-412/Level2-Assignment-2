@@ -48,12 +48,7 @@ const createTableQuery = `
    
 );
 
-
-
-
 `
-
-
 
 export const initDB = async () => {
   try {

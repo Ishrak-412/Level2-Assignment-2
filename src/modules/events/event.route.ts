@@ -11,10 +11,16 @@ eventRouter.post(
 );
 eventRouter.get("/", eventController.getAllEvents);
 eventRouter.get("/:id", eventController.getEventById);
-eventRouter.patch(
-    "/:id", 
+// eventRouter.patch(
+//     "/:id", 
+//     authMiddleware.verifyToken,   
+// )
+
+eventRouter.delete(
+    "/:id",
     authMiddleware.verifyToken,
-    
+    eventController.deleteEvent
+
 )
 
 export default eventRouter;
