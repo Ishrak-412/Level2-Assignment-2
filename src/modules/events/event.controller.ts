@@ -40,6 +40,8 @@ const getEventById: RequestHandler = async (req, res) => {
 }
 
 const updateEvent: RequestHandler = async (req, res) => {
+
+    console.log(req.user)
     if(!req.user){
         throw new Error(JSON.stringify({
             statuscode: 401,

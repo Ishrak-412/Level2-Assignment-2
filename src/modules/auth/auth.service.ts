@@ -58,14 +58,15 @@ const login = async (email: string, password: string) => {
 
     }
 
-
     const isUserExists = await pool.query<IUser>(`
         SELECT * FROM users WHERE email=$1
         `, [email])
 
     const user = isUserExists.rows[0];
 
-    if (!user || !passwordHelper.compareHash(password, user.password)) {
+    const isPasswordValid = user ? await passwordHelper.compareHash(password, user.password) : false;
+
+    if (!user || !isPasswordValid) {
         throw new Error(JSON.stringify({
             statuscode: 401,
             message: "Invalid email or password"

@@ -1,4 +1,3 @@
-import { json } from "express";
 import { pool } from "../../config/db";
 import type { IEvent, IUpdateEvent, IUpdateEventPayload } from "./event.interface";
 
@@ -81,7 +80,7 @@ const getEventById = async (event_id: number) => {
 }
 
 const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: number) => {
-    if (Number.isNaN(event_id || event_id <= 0)) {
+    if (Number.isNaN(event_id) || event_id <= 0) {
         throw new Error(JSON.stringify({
             statuscode: 400,
             message: "Invalid event id."
@@ -114,10 +113,12 @@ const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: num
     }
 
     if (updates.total_seats !== undefined) {
-        throw new Error(JSON.stringify({
+        if (typeof updates.total_seats !== "number" || updates.total_seats <= 0) {
+            throw new Error(JSON.stringify({
             statuscode: 400,
             message: "Total seats must be greater than 0"
         }))
+        }
     }
 
     if (updates.price !== undefined) {
@@ -135,7 +136,7 @@ const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: num
         await client.query("BEGIN");
 
         const eventResult = await client.query(
-            `SELECT * FROM events id = $1 FOR UPDATE`, [event_id]
+            `SELECT * FROM events WHERE id = $1 FOR UPDATE`, [event_id]
         );
 
         const event = eventResult.rows[0];
@@ -154,7 +155,7 @@ const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: num
             }))
         }
 
-        let availableSeats = event.availabe_seats;
+        let availableSeats = event.available_seats;
 
         if (updates.total_seats !== undefined) {
             const soldResult = await client.query(
@@ -163,7 +164,7 @@ const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: num
                  WHERE event_id = $1 AND status = 'confirmed'`,
                 [event_id]
             );
-            const sold = Number(soldResult);
+            const sold = Number(soldResult.rows[0].sold);
             const newAvailable = updates.total_seats - sold;
 
             if (newAvailable < 0) {
@@ -191,7 +192,7 @@ const updateEvent = async (event_id: number, payload: IUpdateEvent, user_id: num
             paramIndex += 1;
         }
 
-        setClauses.push(`updated_at =NOW()`);
+        setClauses.push(`updated_at = NOW()`);
         values.push(event_id);
 
         const result = await client.query(

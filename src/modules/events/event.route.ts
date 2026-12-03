@@ -14,6 +14,7 @@ eventRouter.get("/:id", eventController.getEventById);
 eventRouter.patch(
     "/:id",
     authMiddleware.verifyToken,
+    authMiddleware.authorizeRoles("organizer"),
     eventController.updateEvent
 )
 
@@ -21,7 +22,6 @@ eventRouter.delete(
     "/:id",
     authMiddleware.verifyToken,
     eventController.deleteEvent
-
 )
 
 export default eventRouter;
